@@ -1,7 +1,10 @@
+import GymPlanPrice, { OpeningPromotionNotice } from "@/components/gym-plan-price";
 import GymDataState from "@/components/gym-data-state";
+import GymPaymentNotice from "@/components/gym-payment-notice";
+import { getEnv } from "@/env";
 import Alert from "@/components/alert";
-import { changePassword, getMember, updateMember } from "@/services/auth-api";
-import { getMembershipPlans } from "@/services/memberships-api";
+import { changePassword, getMember, logoutMember, updateMember } from "@/services/auth-api";
+import { getMembershipFeatures, getMembershipPlans } from "@/services/memberships-api";
 import { hasPendingGymPayment, resumeGymPayment, startGymPayment } from "@/services/gym-checkout";
 import {
   createRequest,
@@ -34,6 +37,8 @@ export default function UserProfileModal({
   open,
   onClose,
 }: UserProfileModalProps) {
+  const paymentGateway = getEnv().IS_PAYMENT_GATEWAY_ENABLED;
+  const onlineUpgradeEnabled = paymentGateway === true || paymentGateway === "true";
 
   const [memberData, setMemberData] = useState<any>(null);
   const assignedTrainerName =
@@ -58,7 +63,14 @@ export default function UserProfileModal({
   const [isDataLoading, setIsDataLoading] = useState(true);
   const [dataError, setDataError] = useState(false);
   const [plans, setPlans] = useState<any[]>([]);
+  const currentPromotionPlan = getEnv().IS_PROMOTION
+    ? plans.find((plan) => plan.id === memberData?.membershipPlanId)
+    : undefined;
+  const currentPlanTitle = currentPromotionPlan?.title ?? memberData?.membershipPlanTitle;
+  const currentPlanPrice = currentPromotionPlan?.price ?? memberData?.membershipPlanPrice;
+  const currentPlanDuration = currentPromotionPlan?.durationInDays ?? memberData?.membershipPlanDurationInDays;
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
+  const selectedPlanDetails = plans.find((plan) => plan.id === selectedPlan);
   const [isPlanEnd, setIsPlanEnd] = useState(false);
   const [calculatedEndDate, setCalculatedEndDate] = useState<string | null>(
     null,
@@ -119,8 +131,6 @@ export default function UserProfileModal({
   }, [trainerForm.profilePicture, showEditTrainerModal]);
   const memberName = localStorage.getItem("memberName") || "N/A";
   const memberEmail = localStorage.getItem("memberEmail") || "N/A";
-  // Ensure memberToken is always a string, default to empty string if null/undefined
-  const memberToken = localStorage.getItem("memberToken") || "";
   const memberType = localStorage.getItem("memberType") || "N/A";
 
 
@@ -204,7 +214,7 @@ export default function UserProfileModal({
 
   const handleGetRequestById = async () => {
     try {
-      const data = await getRequestById(memberId, memberToken);
+      const data = await getRequestById(memberId);
       console.log("Trainer Request Data:", data);
       setPendingRequestData(data?.additionalData?.response || null);
       setIsExistRequest(true);
@@ -238,7 +248,7 @@ export default function UserProfileModal({
 
     if (isViewingPendingRequest) {
       try {
-        await updateRequest(memberId, formdata, memberToken);
+        await updateRequest(memberId, formdata);
 
         setPageAlert({
           visible: true,
@@ -263,7 +273,7 @@ export default function UserProfileModal({
     } else {
       try {
         formdata.append("Id", memberId);
-        await createRequest(formdata, memberToken);
+        await createRequest(formdata);
 
         setPageAlert({
           visible: true,
@@ -314,7 +324,7 @@ export default function UserProfileModal({
   }, [open]);
 
   const handleInitPayment = async () => {
-    if (paymentInProgress || !selectedPlan) return;
+    if (!onlineUpgradeEnabled || paymentInProgress || !selectedPlan) return;
     setPaymentInProgress(true);
     try {
       await startGymPayment({
@@ -332,7 +342,7 @@ export default function UserProfileModal({
     if (!open || memberId === "N/A") return;
     fetchMembershipPlans();
     handleGetRequestById();
-  }, [open, memberId, memberToken]);
+  }, [open, memberId]);
 
   const handleChangePassword = async () => {
     try {
@@ -342,7 +352,6 @@ export default function UserProfileModal({
           newPassword: passwordForm.newPassword,
           oldPassword: passwordForm.oldPassword,
         },
-        memberToken,
       );
       setPageAlert({
         visible: true,
@@ -377,7 +386,7 @@ export default function UserProfileModal({
   const handleGetMember = async () => {
     setLoading(true);
     try {
-      const memberData = await getMember(memberId, memberToken);
+      const memberData = await getMember(memberId);
       setMemberData(memberData);
       console.log(memberData.membershipPlanId);
 
@@ -405,18 +414,29 @@ export default function UserProfileModal({
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await logoutMember();
+    } catch {
+      setPageAlert({
+        visible: true,
+        variant: "error",
+        title: "Sign-out failed",
+        description: "Please try again.",
+      });
+      return;
+    }
+    localStorage.removeItem("gymSessionExpiresAt");
     localStorage.removeItem("memberId");
     localStorage.removeItem("memberName");
     localStorage.removeItem("memberEmail");
-    localStorage.removeItem("memberToken");
     localStorage.removeItem("memberType"); // Also remove memberType
     window.location.reload();
   };
 
   const handleUpdateMember = async () => {
     try {
-      await updateMember(memberId, form, memberToken);
+      await updateMember(memberId, form);
       setPageAlert({
         visible: true,
         variant: "success",
@@ -440,7 +460,7 @@ export default function UserProfileModal({
   useEffect(() => {
     if (!open || memberId === "N/A") return;
     handleGetMember();
-  }, [open, memberId, memberToken]);
+  }, [open, memberId]);
 
   useEffect(() => {
     if (memberData) {
@@ -507,13 +527,16 @@ export default function UserProfileModal({
 
             {/* Content */}
             <div className="p-6 overflow-y-auto h-[calc(80vh-80px)]">
-              <div className="w-full flex justify-between items-center rounded-2xl border border-blue-500/20 bg-white-900/60 backdrop-blur-md px-6 py-5 mb-6">
+              {onlineUpgradeEnabled ? <div className="w-full flex justify-between items-center rounded-2xl border border-blue-500/20 bg-white-900/60 backdrop-blur-md px-6 py-5 mb-6">
                 <div>
                   <p className="text-slate-600">
                     Choose a new membership plan below.
                   </p>
                   {selectedPlan && (
                     <div className="text-slate-600 text-sm mt-2">
+                      {selectedPlanDetails?.discountedPrice != null && (
+                        <p>Online checkout total: LKR {Number(selectedPlanDetails.price).toLocaleString("en-LK")}</p>
+                      )}
                       <p>
                         Start Date:{" "}
                         <span className="font-semibold">
@@ -541,7 +564,7 @@ export default function UserProfileModal({
                 <div>
                   <button
                     onClick={handleInitPayment} // This button should trigger payment
-                    disabled={selectedPlan === null}
+                    disabled={selectedPlan === null || paymentInProgress}
                     className={`group relative cursor-pointer w-full text-left rounded-2xl p-4 transition-all duration-300
                                                                 ${
                                                                   selectedPlan ===
@@ -561,7 +584,10 @@ export default function UserProfileModal({
                     </div>
                   </button>
                 </div>
-              </div>
+              </div> : <GymPaymentNotice
+                title="Online gym plan upgrades are temporarily unavailable"
+                description="You can still view membership plans and prices below. To upgrade your plan, please call our administrator."
+              />}
 
               {(isDataLoading || dataError || plans.length === 0) && (
                 <GymDataState loading={isDataLoading} error={dataError} label="membership plans" onRetry={() => void fetchMembershipPlans()} />
@@ -570,11 +596,12 @@ export default function UserProfileModal({
                 {plans
                   .filter((p) => p.isActive === 1)
                   .map((plan) => {
-                    const isSelected = selectedPlan === plan.id;
+                    const isSelected = onlineUpgradeEnabled && selectedPlan === plan.id;
 
                     return (
                       <button
                         key={plan.id}
+                        disabled={!onlineUpgradeEnabled}
                         onClick={() => {
                           setSelectedPlan(plan.id);
 
@@ -593,7 +620,7 @@ export default function UserProfileModal({
 
                           setCalculatedEndDate(newEnd.toISOString());
                         }}
-                        className={`text-left cursor-pointer rounded-2xl border p-4 transition-all duration-200 hover:shadow-md ${
+                        className={`text-left rounded-2xl border p-4 transition-all duration-200 enabled:cursor-pointer enabled:hover:shadow-md ${
                           isSelected
                             ? "border-[#296BE1] bg-[#296BE1]/5 shadow-lg"
                             : "border-slate-200 bg-white"
@@ -620,11 +647,7 @@ export default function UserProfileModal({
                           </div>
 
                           <div className="text-[#296BE1] font-black text-lg">
-                            LKR{" "}
-                            {Number(plan.price).toLocaleString("en-LK", {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}
+                            <GymPlanPrice price={plan.price} discountedPrice={plan.discountedPrice} />
                           </div>
                         </div>
 
@@ -634,9 +657,9 @@ export default function UserProfileModal({
                         </p>
 
                         {/* FEATURES PREVIEW */}
+                        {plan.discountedPrice != null && <OpeningPromotionNotice />}
                         <div className="mt-3 flex flex-wrap gap-1">
-                          {plan.features
-                            .split(",")
+                          {getMembershipFeatures(plan.features)
                             .slice(0, 3)
                             .map((f: string) => (
                               <span
@@ -682,7 +705,7 @@ export default function UserProfileModal({
                     <div className="flex items-center gap-2 text-blue-300 rounded-full border border-blue-400/20 bg-blue-500/10 px-4 py-2">
                       <Crown size={16} className="text-blue-300" />
                       <span className="text-sm font-medium text-blue-200">
-                        {memberData?.membershipPlanTitle || "N/A"}
+                        {currentPlanTitle || "N/A"}
                       </span>
                     </div>
                     <div
@@ -749,7 +772,7 @@ export default function UserProfileModal({
                         <Crown size={22} className="text-yellow-400" />
 
                         <span className="text-2xl font-bold text-white">
-                          {memberData?.membershipPlanTitle || "N/A"}
+                          {currentPlanTitle || "N/A"}
                         </span>
                       </div>
 
@@ -1037,8 +1060,7 @@ export default function UserProfileModal({
                       Membership Benefits
                     </h3>
 
-                    {memberData?.membershipPlan?.features
-                      ?.split(",")
+                    {getMembershipFeatures(currentPromotionPlan?.features ?? memberData?.membershipPlan?.features)
                       .map((b: any) => (
                         <div
                           key={b}
@@ -1677,7 +1699,7 @@ export default function UserProfileModal({
                           </span>
 
                           <h2 className="mt-4 text-3xl font-black text-slate-900">
-                            {memberData?.membershipPlanTitle}
+                            {currentPlanTitle}
                           </h2>
 
                           <p className="mt-1 text-slate-500">
@@ -1713,11 +1735,15 @@ export default function UserProfileModal({
           p-5
         "
                         >
-                          <p className="text-sm text-slate-500">Monthly Fee</p>
+                          <p className="text-sm text-slate-500">Plan price</p>
+                          {currentPromotionPlan?.discountedPrice != null && (
+                            <OpeningPromotionNotice />
+                          )}
 
                           <h3 className="mt-2 text-3xl font-black text-amber-600">
-                            Rs.{" "}
-                            {memberData?.membershipPlanPrice?.toLocaleString()}
+                            {currentPlanPrice == null ? "-" : (
+                              <GymPlanPrice price={currentPlanPrice} discountedPrice={currentPromotionPlan?.discountedPrice} />
+                            )}
                           </h3>
                         </div>
 
@@ -1732,7 +1758,7 @@ export default function UserProfileModal({
                           <p className="text-sm text-slate-500">Duration</p>
 
                           <h3 className="mt-2 text-2xl font-bold text-slate-900">
-                            {memberData?.membershipPlanDurationInDays} Days
+                            {currentPlanDuration} Days
                           </h3>
                         </div>
 

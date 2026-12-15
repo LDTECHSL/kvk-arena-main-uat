@@ -66,15 +66,13 @@ export default function Journey() {
           data-aos="fade-up"
         >
           <h2 className="mx-auto max-w-4xl text-3xl font-bold leading-tight text-white sm:text-4xl md:text-5xl">
-            From Your First Match
+            Get Together
             <br />
-            To Becoming A Champion
+            for a Game
           </h2>
 
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-white/60 sm:mt-6 sm:text-base md:text-lg">
-            Experience premium badminton courts, professional coaching,
-            tournaments, and a thriving community designed to elevate your
-            game.
+            Find a court time that suits you and get together for a friendly game of badminton.
           </p>
 
           <a

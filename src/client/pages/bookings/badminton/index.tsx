@@ -1,11 +1,11 @@
 
 import { useEffect, useMemo, useState } from "react";
-import courtImg from "@/assets/court.png";
+import { Link } from "react-router-dom";
 import {
   CalendarDays,
   CheckCircle2,
   CreditCard,
-  Trophy,
+  House,
   Users,
   Star,
   X,
@@ -15,10 +15,12 @@ import {
   Sparkles,
   CircleCheck,
   Info,
+  Landmark,
   AlertTriangle,
 } from "lucide-react";
 import { getCourts } from "@/services/court-api";
-import { bookingSlots, confirmBooking, createBadmintonMultiPayment } from "@/services/booking-api";
+import { getEnv } from "@/env";
+import { bookingSlots, confirmBooking, createBadmintonMultiPayment, createPublicSlipBooking, type PublicSlipBooking } from "@/services/booking-api";
 import { getNextWorkingDays } from "@/services/holidays-api";
 import { getCourtSlotsAvailability } from "@/services/court-slot-api";
 import { startPayHereCheckout } from "@/services/payhere";
@@ -30,7 +32,6 @@ type CourtCard = {
   name: string;
   price: number;
   status: number;
-  image: string;
   features: string[];
 };
 
@@ -82,6 +83,19 @@ const formatSlotLabel = (startTime: string, endTime: string) => {
 const toDateOnlyString = (date: Date) =>
   date.toISOString().split("T")[0];
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const formatBookingDay = (fullDate: string, today: string): BookingDay => {
+  const date = new Date(fullDate);
+  return {
+    fullDate,
+    day: date.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }),
+    date: date.getUTCDate(),
+    month: date.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }),
+    isToday: fullDate === today,
+  };
+};
+
 const HOLD_DURATION_SECONDS = 7 * 60;
 
 const formatCountdown = (totalSeconds: number) => {
@@ -95,6 +109,8 @@ const formatCountdown = (totalSeconds: number) => {
 };
 
 export default function BadmintonBookings() {
+  const { IS_PAYMENT_GATEWAY_ENABLED: paymentGateway, BADMINTON_BOOKING_START_DATE } = getEnv();
+  const gatewayEnabled = paymentGateway === true || paymentGateway === "true";
   const [courts, setCourts] = useState<CourtCard[]>([]);
   const [workingDays, setWorkingDays] = useState<BookingDay[]>([]);
   const [courtSlots, setCourtSlots] = useState<
@@ -117,6 +133,8 @@ export default function BadmintonBookings() {
   const [remainingSeconds, setRemainingSeconds] = useState(HOLD_DURATION_SECONDS);
 
   const [loading, setLoading] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<"bank" | "gateway">("bank");
+  const [bookingResult, setBookingResult] = useState<PublicSlipBooking | null>(null);
 
   const [pageAlert, setPageAlert] = useState<{
     visible: boolean;
@@ -127,34 +145,20 @@ export default function BadmintonBookings() {
     visible: false,
   });
 
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Colombo" });
+  const firstBookingDate =
+    /^\d{4}-\d{2}-\d{2}$/.test(BADMINTON_BOOKING_START_DATE) && BADMINTON_BOOKING_START_DATE > today
+      ? BADMINTON_BOOKING_START_DATE
+      : today;
 
-  const startDate = yesterday.toISOString().split("T")[0];
+  const startDate = toDateOnlyString(new Date(Date.parse(firstBookingDate) - DAY_MS));
 
-  const fallbackDays = useMemo<BookingDay[]>(() => {
-    return Array.from({ length: 7 }, (_, index) => {
-      const date = new Date();
-
-      date.setDate(date.getDate() + index);
-
-      return {
-        fullDate: toDateOnlyString(date),
-        day: date
-          .toLocaleDateString("en-US", {
-            weekday: "short",
-          })
-          .toUpperCase(),
-        date: date.getDate(),
-        month: date
-          .toLocaleDateString("en-US", {
-            month: "short",
-          })
-          .toUpperCase(),
-        isToday: index === 0,
-      };
-    });
-  }, []);
+  const fallbackDays = useMemo<BookingDay[]>(() =>
+    Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(Date.parse(firstBookingDate) + index * DAY_MS);
+      return formatBookingDay(toDateOnlyString(date), today);
+    }),
+  [firstBookingDate, today]);
 
   const displayedDays =
     workingDays.length > 0 ? workingDays : fallbackDays;
@@ -168,23 +172,10 @@ export default function BadmintonBookings() {
       try {
         const res = await getNextWorkingDays(startDate, 7);
 
-        const formattedDates = res.map((dateStr: string) => {
-          const date = new Date(dateStr);
-          const today = new Date();
-
-          return {
-            fullDate: dateStr,
-            day: date.toLocaleDateString("en-US", {
-              weekday: "short",
-            }),
-            date: date.getDate(),
-            month: date.toLocaleDateString("en-US", {
-              month: "short",
-            }),
-            isToday:
-              date.toDateString() === today.toDateString(),
-          };
-        });
+        const formattedDates = res
+          .map((value: string) => value.slice(0, 10))
+          .filter((date: string) => date >= firstBookingDate)
+          .map((date: string) => formatBookingDay(date, today));
 
         setWorkingDays(formattedDates);
       } catch (error) {
@@ -193,7 +184,7 @@ export default function BadmintonBookings() {
     };
 
     fetchWorkingDays();
-  }, []);
+  }, [firstBookingDate, startDate, today]);
 
   /* -------------------------------------------------------------------------- */
   /* Courts                                                                     */
@@ -209,9 +200,8 @@ export default function BadmintonBookings() {
           name: court.name,
           price: court.pricePerSlot,
           status: court.status,
-          image: courtImg,
           features: [
-            "Premium Court",
+            "Indoor Court",
             "Clean Environment",
             "Online Booking",
           ],
@@ -605,6 +595,45 @@ export default function BadmintonBookings() {
     const trimmedName = customerName.trim();
     const trimmedPhone = customerPhone.trim();
 
+    if (paymentMethod === "bank") {
+      try {
+        const result = await createPublicSlipBooking({
+          holdIds,
+          customerName: trimmedName,
+          phoneNumber: trimmedPhone,
+          expectedAmount: total,
+        });
+
+        // The 7 minute checkout hold is replaced by the longer bank transfer hold, so stop its timer.
+        setHoldExpiresAt(null);
+        setHoldIds([]);
+        setIsBookingModalOpen(false);
+        setBookingResult(result);
+        setSelectedSlotsByCourt({});
+        setCustomerName("");
+        setCustomerPhone("");
+      } catch (error) {
+        setPageAlert({
+          visible: true,
+          variant: "error",
+          title: "Booking failed",
+          description:
+            (error as any)?.response?.data?.message ||
+            (error as any)?.message ||
+            "Unable to complete the booking.",
+        });
+      } finally {
+        setLoading(false);
+        await refreshSelectedDateSlots();
+      }
+      return;
+    }
+
+    if (!gatewayEnabled) {
+      setLoading(false);
+      return;
+    }
+
     const finalizeAfterPayment = async () => {
       try {
         await confirmBooking({
@@ -957,14 +986,8 @@ export default function BadmintonBookings() {
         {/* Compact court header */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl">
-              <img
-                src={courtItem.image}
-                alt={courtItem.name}
-                className="h-full w-full object-cover"
-              />
-
-              <div className="absolute inset-0 bg-black/20" />
+            <div aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-100 text-[#A65A2A]">
+              <House size={20} />
             </div>
 
             <div className="min-w-0">
@@ -1188,7 +1211,7 @@ export default function BadmintonBookings() {
         <div className="mx-auto mb-8 max-w-4xl text-center sm:mb-10 lg:mb-12">
           <div className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-extrabold uppercase tracking-[0.14em] text-amber-700 shadow-sm sm:px-4 sm:text-sm">
             <Sparkles size={15} />
-            Premium court booking
+            Indoor badminton
           </div>
 
           <h1 className="mt-5 bg-gradient-to-r from-black via-[#A65A2A] to-[#D48A52] bg-clip-text text-4xl font-black leading-[1.05] tracking-tight text-transparent sm:text-5xl lg:text-6xl">
@@ -1201,15 +1224,18 @@ export default function BadmintonBookings() {
             badminton session in just a few
             steps.
           </p>
+          <Link to="/badminton/track" className="mt-4 inline-flex items-center gap-1 rounded-lg border border-amber-200 px-4 py-2 text-sm font-bold text-amber-900 hover:bg-amber-50">
+            Track your bookings <ChevronRight size={16} aria-hidden="true" />
+          </Link>
 
           <div className="mx-auto mt-7 grid max-w-3xl grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
             <div className="flex items-center justify-center gap-2 rounded-2xl border border-gray-200 bg-white/90 px-4 py-3 shadow-sm">
-              <Trophy
+              <House
                 size={17}
                 className="shrink-0 text-amber-600"
               />
               <span className="text-sm font-bold text-gray-800">
-                Premium courts
+                Indoor courts
               </span>
             </div>
 
@@ -1234,6 +1260,19 @@ export default function BadmintonBookings() {
             </div>
           </div>
         </div>
+
+        <aside aria-labelledby="recurring-bookings-title" className="mb-5 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-sm sm:px-5">
+          <Info size={19} aria-hidden="true" className="mt-0.5 shrink-0 text-amber-700" />
+          <div>
+            <h2 id="recurring-bookings-title" className="font-bold text-amber-950">Recurring bookings</h2>
+            <p className="mt-1 leading-6 text-amber-900">
+              To book recurring court slots, such as every Monday for three months, call the KVK Arena administrator at{" "}
+              <a href="tel:+94765605885" className="whitespace-nowrap font-bold underline underline-offset-2 hover:text-amber-700">
+                +94 76 560 5885
+              </a>.
+            </p>
+          </div>
+        </aside>
 
         {/* Date selector */}
         <div className="mb-7 overflow-hidden rounded-[1.75rem] border border-gray-200 bg-white shadow-[0_12px_45px_rgba(0,0,0,0.06)] sm:mb-8">
@@ -1439,15 +1478,21 @@ export default function BadmintonBookings() {
                     : ""
                 }`}
               >
-                {/* Court image */}
-                <div className="relative h-48 overflow-hidden sm:h-56">
-                  <img
-                    src={courtItem.image}
-                    alt={courtItem.name}
-                    className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  />
-
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+                <div className="relative h-40 overflow-hidden bg-gradient-to-br from-[#402014] via-[#713819] to-[#A65A2A] sm:h-44">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -right-14 -top-16 h-56 w-80 -rotate-[24deg] border border-white/15 p-4 sm:right-3"
+                  >
+                    <div className="relative h-full w-full border border-white/15">
+                      <div className="absolute inset-x-0 top-1/2 border-t border-white/15" />
+                      <div className="absolute inset-y-0 left-1/2 border-l border-white/15" />
+                      <div className="absolute inset-y-0 left-1/4 right-1/4 border-x border-white/15" />
+                    </div>
+                  </div>
+                  <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 to-transparent" />
+                  <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 select-none text-6xl leading-none font-black tracking-[0.16em] text-[#F1B17B]/25 sm:text-7xl">
+                    KVK
+                  </span>
 
                   <div className="absolute left-4 top-4 flex items-center gap-2">
                     <span
@@ -1667,7 +1712,8 @@ export default function BadmintonBookings() {
         </div>
 
         {/* Booking summary */}
-        <div className="mt-6 rounded-[1.75rem] border border-gray-200 bg-white shadow-[0_12px_45px_rgba(0,0,0,0.06)]">
+        <div
+          className="mt-6 rounded-[1.75rem] border border-gray-200 bg-white shadow-[0_12px_45px_rgba(0,0,0,0.06)]">
           <div className="flex flex-col gap-4 border-b border-gray-100 px-4 py-5 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-green-50 text-green-600">
@@ -1680,8 +1726,7 @@ export default function BadmintonBookings() {
                 </h2>
 
                 <p className="text-xs text-gray-500 sm:text-sm">
-                  Review your selection before
-                  continuing.
+                  Review your selection before continuing.
                 </p>
               </div>
             </div>
@@ -1820,10 +1865,7 @@ export default function BadmintonBookings() {
 
               <button
                 type="button"
-                disabled={
-                  selectedSlotDetails.length ===
-                  0
-                }
+                disabled={selectedSlotDetails.length === 0}
                 onClick={
                   handleBookingMultipleSlots
                 }
@@ -2245,9 +2287,53 @@ export default function BadmintonBookings() {
                       </div>
                     </div>
 
+                    <div className="mt-5">
+                      <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#A65A2A]">
+                        Payment method
+                      </p>
+                      <div className="space-y-2" role="radiogroup" aria-label="Payment method">
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={paymentMethod === "bank"}
+                          onClick={() => setPaymentMethod("bank")}
+                          className={`flex w-full cursor-pointer items-start gap-3 rounded-xl border p-3 text-left transition ${paymentMethod === "bank" ? "border-[#A65A2A] bg-white shadow-sm ring-2 ring-amber-100" : "border-[#ead8c8] bg-white/60 hover:bg-white"}`}
+                        >
+                          <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${paymentMethod === "bank" ? "border-[#A65A2A]" : "border-gray-300"}`}>
+                            {paymentMethod === "bank" && <span className="h-2 w-2 rounded-full bg-[#A65A2A]" />}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="flex items-center gap-1.5 text-sm font-black text-gray-900"><Landmark size={14} /> Bank transfer</span>
+                            <span className="mt-0.5 block text-[11px] leading-4 text-gray-500">Pay by bank transfer and upload your payment slip within 1 hour.</span>
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={paymentMethod === "gateway"}
+                          aria-disabled={!gatewayEnabled}
+                          disabled={!gatewayEnabled}
+                          onClick={() => setPaymentMethod("gateway")}
+                          className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition ${!gatewayEnabled ? "cursor-not-allowed border-gray-200 bg-gray-50 opacity-60" : paymentMethod === "gateway" ? "cursor-pointer border-[#A65A2A] bg-white shadow-sm ring-2 ring-amber-100" : "cursor-pointer border-[#ead8c8] bg-white/60 hover:bg-white"}`}
+                        >
+                          <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${paymentMethod === "gateway" ? "border-[#A65A2A]" : "border-gray-300"}`}>
+                            {paymentMethod === "gateway" && <span className="h-2 w-2 rounded-full bg-[#A65A2A]" />}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="flex flex-wrap items-center gap-1.5 text-sm font-black text-gray-900">
+                              <CreditCard size={14} /> Payment gateway
+                              {!gatewayEnabled && <span className="rounded-full bg-gray-200 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-gray-600">Unavailable</span>}
+                            </span>
+                            <span className="mt-0.5 block text-[11px] leading-4 text-gray-500">Pay online by card and get an instant confirmation.</span>
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+
                     <button
                       type="button"
-                      disabled={loading || remainingSeconds <= 0}
+                      disabled={loading || remainingSeconds <= 0 || (paymentMethod === "gateway" && !gatewayEnabled)}
                       onClick={
                         handleConfirmBooking
                       }
@@ -2257,7 +2343,9 @@ export default function BadmintonBookings() {
 
                       {loading
                         ? "Processing..."
-                        : "Confirm Booking"}
+                        : paymentMethod === "bank"
+                          ? "Book with bank transfer"
+                          : "Pay with card"}
                     </button>
 
                     <div className="mt-4 flex items-start gap-2 text-[10px] leading-4 text-gray-500">
@@ -2270,11 +2358,105 @@ export default function BadmintonBookings() {
                         Your selected booking
                         is being held while
                         the confirmation is
-                        processed.
+                        processed. Bank transfer bookings are held
+                        for 1 hour while you upload your slip.
                       </span>
                     </div>
                   </div>
                 </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* ====================================================================== */}
+      {/* BANK TRANSFER SUCCESS                                                  */}
+      {/* ====================================================================== */}
+
+      {bookingResult &&
+        createPortal(
+          <div className="fixed inset-0 z-[9999999998] flex items-center justify-center bg-[#24170f]/70 px-3 py-4 backdrop-blur-md">
+            <div className="flex max-h-[94vh] w-full max-w-lg flex-col overflow-hidden rounded-[1.75rem] border border-white/70 bg-white shadow-[0_30px_90px_rgba(54,30,15,0.3)]">
+              <div className="shrink-0 bg-gradient-to-r from-[#fff8ef] via-white to-[#fff4e8] px-5 py-5 text-center sm:px-7">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                  <CheckCircle2 size={26} />
+                </div>
+                <h3 className="mt-3 text-xl font-black text-gray-900">Booking received</h3>
+                <p className="mt-1 text-xs text-gray-500 sm:text-sm">
+                  Your slots are held until{" "}
+                  <span className="font-bold text-gray-800">
+                    {new Date(bookingResult.paymentDueUtc).toLocaleTimeString("en-LK", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Colombo" })}
+                  </span>
+                  . Upload your payment slip before then or the slots will be released.
+                </p>
+              </div>
+
+              <div className="min-h-0 space-y-4 overflow-y-auto px-5 py-5 sm:px-7">
+                <div className="flex items-center justify-between rounded-xl border border-[#ead8c8] bg-[#fffaf5] px-4 py-3">
+                  <div>
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#A65A2A]">Reference</p>
+                    <p className="font-mono text-sm font-black text-gray-900">{bookingResult.reference.replace(/-/g, "").slice(0, 8).toUpperCase()}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#A65A2A]">Amount to pay</p>
+                    <p className="text-lg font-black text-amber-700">LKR {bookingResult.finalAmount.toLocaleString()}</p>
+                  </div>
+                </div>
+
+                {(() => {
+                  const env = getEnv();
+                  const bank = bookingResult.bankTransfer ?? {
+                    bankName: String(env.BADMINTON_BANK_NAME ?? "").trim(),
+                    accountOwnerName: String(env.BADMINTON_ACCOUNT_OWNER_NAME ?? "").trim(),
+                    accountNumber: String(env.BADMINTON_ACCOUNT_NUMBER ?? "").trim(),
+                    branchName: String(env.BADMINTON_BRANCH_NAME ?? "").trim(),
+                  };
+                  return (
+                    <div className="rounded-xl border border-gray-100 bg-white p-4">
+                      <p className="mb-2 flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-gray-500"><Landmark size={14} /> Bank transfer details</p>
+                      <dl className="space-y-1.5 text-sm">
+                        {[
+                          ["Bank", bank.bankName],
+                          ["Account name", bank.accountOwnerName],
+                          ["Account number", bank.accountNumber],
+                          ["Branch", bank.branchName],
+                        ].map(([label, value]) => (
+                          <div key={label} className="flex justify-between gap-4">
+                            <dt className="text-gray-500">{label}</dt>
+                            <dd className="text-right font-bold text-gray-900">{value || "-"}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  );
+                })()}
+
+                <div className="flex items-start gap-2 rounded-xl border border-amber-100 bg-amber-50/80 p-3.5 text-xs leading-5 text-amber-900">
+                  <Info size={15} className="mt-0.5 shrink-0 text-amber-700" />
+                  <span>
+                    {bookingResult.smsSent
+                      ? "We sent you an SMS with a link to track your booking."
+                      : "We could not send the SMS, so please note the tracking link below."}{" "}
+                    Open the tracking page, search your booking with your mobile number and upload your payment slip (PDF, PNG or JPEG) within 1 hour. Your booking is confirmed once we approve the slip.
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 flex-col gap-2 border-t border-gray-100 px-5 py-4 sm:flex-row sm:justify-end sm:px-7">
+                <button
+                  type="button"
+                  onClick={() => setBookingResult(null)}
+                  className="min-h-11 cursor-pointer rounded-xl border border-gray-200 px-5 text-sm font-bold text-gray-700 transition hover:bg-gray-50"
+                >
+                  Close
+                </button>
+                <Link
+                  to="/badminton/track"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#A65A2A] via-[#D4A76A] to-[#A65A2A] px-5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(166,90,42,0.25)]"
+                >
+                  Track &amp; upload slip <ChevronRight size={16} />
+                </Link>
               </div>
             </div>
           </div>,

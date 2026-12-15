@@ -27,7 +27,7 @@ const services = [
     icon: Trophy,
     highlight: "Fast indoor play",
     description:
-      "Book a fast-paced indoor court for practice, friendly matches, or competitive play. Our badminton space is set up for comfort, movement, and a great experience every time you step on court. The court flow is designed to keep games smooth, energetic, and enjoyable for every type of player.",
+      "Book an indoor court for casual badminton, practice, or friendly matches with friends and family.",
   },
   {
     title: "Gaming Centre",
@@ -42,14 +42,7 @@ const services = [
     highlight: "Refreshments between activities",
     description:
       "Take a break at the café with coffee, snacks, and light refreshments in a cozy setting. It is the ideal stop to recharge before or after your workout, game, or sports session. The café completes the arena experience by turning a quick pause into a relaxed part of the visit.",
-  },
-  {
-    title: "Salon",
-    icon: Trophy,
-    highlight: "High-quality beauty and wellness services",
-    description:
-      "Indulge in a range of beauty and wellness services to enhance your look and feel. The salon offers a curated selection of services designed for comfort, style, and performance. Whether you're looking for a haircut or a full spa experience, you'll find services that meet your needs and enhance your experience at KVK Arena.",
-  },
+  }
 ];
 
 export default function ServicesModal({
@@ -140,7 +133,7 @@ export default function ServicesModal({
 
                   <div className="grid gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-3 sm:p-6">
                     {[
-                      ["6", "Services under one roof"],
+                      ["5", "Services under one roof"],
                       ["24/7", "Convenient booking flow"],
                       ["100%", "Member-first focus"],
                     ].map(([value, label]) => (

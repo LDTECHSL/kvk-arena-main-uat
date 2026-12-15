@@ -1,9 +1,9 @@
 import {
-  Trophy,
+  House,
   Lightbulb,
-  Building2,
+  CalendarDays,
   Users,
-  Medal,
+  Smile,
 } from "lucide-react";
 import bg from "@/assets/badminton-bg.png";
 
@@ -16,42 +16,42 @@ type Feature = {
 
 const features: Feature[] = [
   {
-    title: "Tournament Facilities",
+    title: "Casual Games",
     description:
-      "Host local and national-level badminton tournaments with professional standards.",
-    icon: Medal,
+      "Get together with friends or family for a friendly game.",
+    icon: Smile,
     position:
       "absolute left-1/2 -translate-x-1/2 top-0",
   },
   {
-    title: "Professional Indoor Courts",
+    title: "Indoor Courts",
     description:
-      "International-standard courts with premium flooring and grip.",
-    icon: Trophy,
+      "Book an indoor court for a relaxed game or some practice.",
+    icon: House,
     position:
       "absolute left-0 top-32",
   },
   {
-    title: "Advanced Lighting System",
+    title: "Court Lighting",
     description:
-      "Competition-grade LED lighting for maximum visibility.",
+      "Indoor lighting helps you keep track of the shuttle during play.",
     icon: Lightbulb,
     position:
       "absolute right-0 top-32",
   },
   {
-    title: "Professional Coaching",
+    title: "Freelance Coaches Welcome",
     description:
-      "Train with experienced coaches and structured programs.",
+      "Independent badminton coaches can book a court and train their own clients at KVK Arena.",
     icon: Users,
     position:
       "absolute left-[8%] bottom-20",
   },
   {
-    title: "Modern Changing Rooms",
+    title: "Live Court Availability",
     description:
-      "Premium locker rooms with modern facilities and comfort.",
-    icon: Building2,
+      "See open court times online and find a slot that fits your schedule.",
+    icon: CalendarDays,
     position:
       "absolute right-[8%] bottom-20",
   },
@@ -98,19 +98,18 @@ export default function BadmintonServices() {
         {/* Header */}
         <div className="mx-auto max-w-3xl text-center">
           <span className="inline-flex rounded-full border border-[#B45F28]/20 bg-[#B45F28]/5 px-4 py-2 text-sm font-medium text-[#B45F28]">
-            Premium Facilities
+            Badminton at KVK Arena
           </span>
 
           <h2 className="mt-5 text-5xl font-black text-slate-900 md:text-5xl lg:text-5xl">
-            Train Like
+            Make Time
             <span className="block text-[#B45F28]">
-              A Champion
+              For a Game
             </span>
           </h2>
 
           <p className="mt-5 text-base text-slate-600 md:text-lg">
-            Experience world-class badminton facilities designed
-            for professional training and competitive play.
+            Book an indoor court for casual badminton and friendly matches.
           </p>
         </div>
 

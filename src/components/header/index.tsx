@@ -1,7 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
 import logo from "@/assets/kvk-arena-header-logo1.png";
+import christmasLogo from "@/assets/kvk-arena-header-logo-christmas.png";
+import { getEnv } from "@/env";
 import ConstructionModal from "../404";
+
+function ArenaLogo({ className }: { className: string }) {
+  return (
+    <img
+      src={getEnv().CHRISTMAS_SNOW_ENABLED ? christmasLogo : logo}
+      alt="KVK Arena"
+      className={className}
+    />
+  );
+}
 
 export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -139,11 +151,7 @@ export default function Header() {
           {/* Logo */}
           <div className="absolute left-1/2 z-10 -translate-x-1/2">
             <a href="#" aria-label="KVK Arena home">
-              <img
-                src={logo}
-                alt="KVK Arena"
-                className="h-8 w-auto cursor-pointer object-contain lg:h-12"
-              />
+              <ArenaLogo className="h-8 w-auto cursor-pointer object-contain lg:h-12" />
             </a>
           </div>
 
@@ -210,11 +218,7 @@ export default function Header() {
               onClick={closeMobileMenu}
               aria-label="KVK Arena home"
             >
-              <img
-                src={logo}
-                alt="KVK Arena"
-                className="h-10 cursor-pointer object-contain"
-              />
+              <ArenaLogo className="h-10 cursor-pointer object-contain" />
             </a>
 
             <button

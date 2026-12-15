@@ -9,7 +9,7 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 
-export default function GymHeader() {
+export default function GymHeader({ onlineSignupEnabled, showTrainerLinks }: { onlineSignupEnabled: boolean; showTrainerLinks: boolean }) {
   const [mobileMenuOpen, setMobileMenuOpen] =
     useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -24,21 +24,7 @@ export default function GymHeader() {
   const lastScrollYRef = useRef(0);
   const tickingRef = useRef(false);
 
-  const memberId =
-    localStorage.getItem("memberId") || null;
-  const memberName =
-    localStorage.getItem("memberName") || null;
-  const memberEmail =
-    localStorage.getItem("memberEmail") || null;
-  const memberToken =
-    localStorage.getItem("memberToken") || null;
-
-  const isLoggedIn = Boolean(
-    memberToken ||
-      memberName ||
-      memberEmail ||
-      memberId,
-  );
+  const isLoggedIn = Boolean(localStorage.getItem("memberId"));
 
   const closeMobileMenu = () =>
     setMobileMenuOpen(false);
@@ -230,7 +216,7 @@ useEffect(() => {
               Main Arena
             </a>
 
-            <a
+            {showTrainerLinks && <a
               href="#trainers"
               onClick={(event) =>
                 handleSectionClick(
@@ -246,7 +232,7 @@ useEffect(() => {
               "
             >
               Trainers
-            </a>
+            </a>}
 
             <a
               href="#memberships"
@@ -366,6 +352,7 @@ useEffect(() => {
       </header>
 
       <SignupModal
+        onlineSignupEnabled={onlineSignupEnabled}
         open={isOpenSignup}
         onClose={() =>
           setIsOpenSignup(false)
@@ -478,7 +465,7 @@ useEffect(() => {
               Main Arena
             </a>
 
-            <a
+            {showTrainerLinks && <a
               href="#trainers"
               onClick={(event) =>
                 handleSectionClick(
@@ -496,7 +483,7 @@ useEffect(() => {
               "
             >
               Trainers
-            </a>
+            </a>}
 
             <a
               href="#memberships"

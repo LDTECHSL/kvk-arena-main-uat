@@ -73,3 +73,16 @@ export default defineConfig([
   },
 ])
 ```
+
+### Gym sessions on Cloudflare Workers
+
+In Workers Builds, use `/kvk-arena-ui` as the root, `npm run build` as the
+build command, and `npx wrangler deploy` as the production deploy command.
+Wrangler serves `dist` and routes `/arena-session/*` to the Worker.
+
+For a preview connected to a different API, set the Worker's `ARENA_API_URL`
+variable to its full base URL, including the trailing `/api/`, and point
+the UI configuration at that same API.
+
+To test the Worker locally, run `npm run build` followed by `npx wrangler dev`
+and open the URL Wrangler prints. Vite alone serves only the frontend.

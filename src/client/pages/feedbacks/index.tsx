@@ -3,20 +3,9 @@ import { ChevronLeft, ChevronRight, Star } from "lucide-react"
 
 import man1 from "@/assets/feedbacks/man1.jpg"
 import man2 from "@/assets/feedbacks/man2.jpg"
-import man3 from "@/assets/feedbacks/man3.jpeg"
 import woman1 from "@/assets/feedbacks/woman1.jpeg"
-import woman2 from "@/assets/feedbacks/woman2.jpeg"
 
 const testimonials = [
-    {
-        id: 1,
-        name: "Kasun Perera",
-        role: "Badminton Player",
-        rating: 5,
-        quote:
-            "KVK Arena provides excellent badminton facilities with enough space and professional standards.",
-        image: man3,
-    },
     {
         id: 2,
         name: "Dilini Apsara",
@@ -34,15 +23,6 @@ const testimonials = [
         quote:
             "I played a lot of games at KVK Games and every visit was full of fun, excitement, and unforgettable memories.",
         image: man2,
-    },
-    {
-        id: 4,
-        name: "Janika Chathuni",
-        role: "Badminton Player",
-        rating: 5,
-        quote:
-            "KVK Arena has one of the best badminton courts I’ve played on. Clean, spacious, and professional!",
-        image: woman2,
     },
     {        
         id: 5,

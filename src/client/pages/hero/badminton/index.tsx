@@ -390,7 +390,7 @@ export default function BadmintonHero() {
             </h1>
 
             <p className="mt-6 max-w-[340px] text-[13px] leading-6 text-white/75">
-              Premium courts, fast rallies and an arena built for every level of play.
+              Book an indoor court for a friendly game of badminton.
             </p>
 
             <div className="mt-7 grid grid-cols-2 gap-3">
@@ -416,7 +416,7 @@ export default function BadmintonHero() {
             <div className="mt-6 flex items-center gap-5 border-t border-white/15 pt-4">
               <div className="flex items-center gap-2">
                 <Check className="h-4 w-4 text-[#F1B17B]" />
-                <span className="text-[10px] font-semibold text-white/70">Premium courts</span>
+                <span className="text-[10px] font-semibold text-white/70">Indoor courts</span>
               </div>
 
               <div className="flex items-center gap-2">
@@ -521,15 +521,12 @@ export default function BadmintonHero() {
               </h1>
 
               <p className="mt-8 max-w-[580px] text-sm leading-6 text-white/70 sm:text-lg sm:leading-8">
-                Book your court, gather your team and
-                experience fast-paced badminton on
-                premium courts designed for recreational
-                and competitive play.
+                Book a court, bring your friends and enjoy a casual game of badminton.
               </p>
 
               <div className="mt-6 hidden max-w-[640px] grid-cols-3 gap-4 sm:grid">
                 {[
-                  "Premium courts",
+                  "Indoor courts",
                   "Easy booking",
                   "Instant confirmation",
                 ].map((item) => (
@@ -643,9 +640,7 @@ export default function BadmintonHero() {
               </h2>
 
               <p className="mt-6 max-w-md text-sm leading-6 text-white/65 sm:text-base sm:leading-7">
-                Improve your serves, drops, net play
-                and powerful smashes on courts built
-                for focus and consistent performance.
+                Warm up with a few rallies or practise your serves and smashes with a friend.
               </p>
             </div>
           </div>

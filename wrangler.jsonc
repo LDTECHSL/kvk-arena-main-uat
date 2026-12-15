@@ -1,0 +1,12 @@
+{
+  "name": "kvk-arena",
+  "main": "./worker.js",
+  "compatibility_date": "2026-06-01",
+  "previews": {},
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/arena-session/*"]
+  }
+}

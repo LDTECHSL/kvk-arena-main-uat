@@ -123,15 +123,6 @@ export default function Footer() {
                         Cafe
                       </Link>
                     </li>
-
-                    <li>
-                      <Link
-                        to="/salon"
-                        className="text-sm text-slate-500 hover:text-slate-900 transition"
-                      >
-                        Salon
-                      </Link>
-                    </li>
                   </ul>
                 </div>
 

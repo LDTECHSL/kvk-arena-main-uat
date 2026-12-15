@@ -1,18 +1,21 @@
+import GymPlanPrice, { OpeningPromotionNotice } from "@/components/gym-plan-price";
 import GymDataState from "@/components/gym-data-state";
 import { useState, useEffect } from "react";
 import gymImage from "@/assets/gym-signup.jpg";
-import { getMembershipPlans } from "@/services/memberships-api";
+import { getMembershipFeatures, getMembershipPlans } from "@/services/memberships-api";
 import { loginMember, registerMember } from "@/services/auth-api";
 import Alert from "@/components/alert";
 import { hasPendingGymPayment, resumeGymPayment, startGymPayment } from "@/services/gym-checkout";
 import { X } from "lucide-react";
+import GymPaymentNotice from "@/components/gym-payment-notice";
 
 interface SignupModalProps {
   open: boolean;
   onClose: () => void;
+  onlineSignupEnabled?: boolean;
 }
 
-export default function SignupModal({ open, onClose }: SignupModalProps) {
+export default function SignupModal({ open, onClose, onlineSignupEnabled = true }: SignupModalProps) {
   const [step, setStep] = useState(1);
   const [gender, setGender] = useState<number | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -20,6 +23,7 @@ export default function SignupModal({ open, onClose }: SignupModalProps) {
   const [dataError, setDataError] = useState(false);
   const [plans, setPlans] = useState<any[]>([]);
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
+  const selectedPlanDetails = plans.find((plan) => plan.id === selectedPlan);
   const [registeredMemberId, setRegisteredMemberId] = useState<string | null>(null);
   const [pageAlert, setPageAlert] = useState<{
     visible: boolean;
@@ -47,8 +51,8 @@ export default function SignupModal({ open, onClose }: SignupModalProps) {
   };
 
   useEffect(() => {
-    fetchMembershipPlans();
-  }, []);
+    if (onlineSignupEnabled) fetchMembershipPlans();
+  }, [onlineSignupEnabled]);
 
   useEffect(() => {
     if (plans.length > 0 && !selectedPlan) {
@@ -117,9 +121,8 @@ export default function SignupModal({ open, onClose }: SignupModalProps) {
 
     try {
       const response = await loginMember(body);
-      console.log(response);
 
-      localStorage.setItem("memberToken", response.token);
+      localStorage.setItem("gymSessionExpiresAt", String(response.sessionExpiresAt));
       localStorage.setItem(
         "memberName",
         response.firstName + " " + response.lastName,
@@ -148,11 +151,6 @@ export default function SignupModal({ open, onClose }: SignupModalProps) {
         description: "Invalid credentials. Please try again.",
       });
 
-      localStorage.removeItem("memberToken");
-      localStorage.removeItem("memberName");
-      localStorage.removeItem("memberEmail");
-      localStorage.removeItem("memberId");
-      localStorage.removeItem("memberType");
     } finally {
       setLoadingLogin(false);
     }
@@ -243,10 +241,10 @@ export default function SignupModal({ open, onClose }: SignupModalProps) {
   };
 
   useEffect(() => {
-    if (!open || !hasPendingGymPayment()) return;
+    if (!open || !onlineSignupEnabled || !hasPendingGymPayment()) return;
     setPaymentInProgress(true);
     void resumeGymPayment(paymentCallbacks);
-  }, [open]);
+  }, [open, onlineSignupEnabled]);
 
   const handleRegister = async () => {
     if (!validate() || !selectedPlan) return null;
@@ -306,6 +304,9 @@ export default function SignupModal({ open, onClose }: SignupModalProps) {
         setPaymentInProgress(false);
         return;
       }
+      const account = await loginMember({ username: form.email.trim(), password: form.password.trim() }, true);
+      if (account?.memberId !== memberId)
+        throw new Error("Unable to verify the new Gym account. Sign in to continue.");
       await startGymPayment({
         amount: Number(plans.find((p) => p.id === selectedPlan)?.price ?? 0),
         memberId,
@@ -410,8 +411,12 @@ export default function SignupModal({ open, onClose }: SignupModalProps) {
                 Sign In
               </button>
             </div>
+            {authMode === "signup" && !onlineSignupEnabled && <GymPaymentNotice
+              title="Online gym registration is temporarily unavailable"
+              description="To register for a gym membership, please call our administrator."
+            />}
             {/* HEADER */}
-            <div className="mb-6">
+            {(authMode === "signin" || onlineSignupEnabled) && <div className="mb-6">
               <span className="inline-flex rounded-full bg-[#296BE1]/10 px-3 py-1 text-xs font-semibold text-[#296BE1]">
                 JOIN NOW
               </span>
@@ -427,10 +432,10 @@ export default function SignupModal({ open, onClose }: SignupModalProps) {
                   ? "Register in minutes and choose your plan."
                   : "Sign in to access your membership account."}
               </p>
-            </div>
+            </div>}
 
             {/* STEP */}
-            {authMode === "signup" && (
+            {onlineSignupEnabled && authMode === "signup" && (
               <div className="mb-8 flex items-center">
                 <div className="flex items-center gap-3">
                   <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#296BE1] text-xs font-bold text-white">
@@ -527,7 +532,7 @@ export default function SignupModal({ open, onClose }: SignupModalProps) {
             )}
 
             {/* STEP 1 */}
-            {authMode === "signup" && step === 1 && (
+            {onlineSignupEnabled && authMode === "signup" && step === 1 && (
               <>
                 <div className="grid gap-4 md:grid-cols-2">
                   {/* FIRST NAME */}
@@ -743,7 +748,7 @@ export default function SignupModal({ open, onClose }: SignupModalProps) {
             )}
 
             {/* STEP 2 */}
-            {authMode === "signup" && step === 2 && (
+            {onlineSignupEnabled && authMode === "signup" && step === 2 && (
               <>
                 {/* HEADER */}
                 <div className="mb-4">
@@ -796,11 +801,7 @@ export default function SignupModal({ open, onClose }: SignupModalProps) {
                             </div>
 
                             <div className="text-[#296BE1] font-black text-lg">
-                              LKR{" "}
-                              {Number(plan.price).toLocaleString("en-LK", {
-                                minimumFractionDigits: 2,
-                                maximumFractionDigits: 2,
-                              })}
+                              <GymPlanPrice price={plan.price} discountedPrice={plan.discountedPrice} />
                             </div>
                           </div>
 
@@ -810,9 +811,9 @@ export default function SignupModal({ open, onClose }: SignupModalProps) {
                           </p>
 
                           {/* FEATURES PREVIEW */}
+                          {plan.discountedPrice != null && <OpeningPromotionNotice />}
                           <div className="mt-3 flex flex-wrap gap-1">
-                            {plan.features
-                              .split(",")
+                            {getMembershipFeatures(plan.features)
                               .slice(0, 3)
                               .map((f: string) => (
                                 <span
@@ -828,6 +829,11 @@ export default function SignupModal({ open, onClose }: SignupModalProps) {
                     })}
                 </div>
 
+                {selectedPlanDetails?.discountedPrice != null && (
+                  <p className="mt-4 text-sm text-slate-600">
+                    Online checkout total: LKR {Number(selectedPlanDetails.price).toLocaleString("en-LK")}
+                  </p>
+                )}
                 {/* ACTIONS */}
                 <div className="mt-6 flex gap-3">
                   {!registeredMemberId && <button

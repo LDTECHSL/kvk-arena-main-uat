@@ -53,3 +53,44 @@ export const createBadmintonMultiPayment = async (body: {
         throw error;
     }
 }
+const PUBLIC_SLIP_API_URL = `${API_URL}member-badminton-bookings/public-slips`;
+
+export type PublicSlipBankTransfer = {
+    bankName: string;
+    accountOwnerName: string;
+    accountNumber: string;
+    branchName: string;
+};
+
+export type PublicSlipBooking = {
+    reference: string;
+    finalAmount: number;
+    paymentDueUtc: string;
+    smsSent: boolean;
+    slotCount: number;
+    bankTransfer: PublicSlipBankTransfer | null;
+    status: string;
+};
+
+// Holds the selected slots for the bank transfer window and sends the customer an SMS with the tracking link.
+export const createPublicSlipBooking = async (body: {
+    holdIds: string[];
+    customerName: string;
+    phoneNumber: string;
+    expectedAmount: number;
+}): Promise<PublicSlipBooking> => {
+    const response = await axios.post(PUBLIC_SLIP_API_URL, body);
+    return response.data;
+};
+
+export const getPublicSlipBlob = async (reference: string) => {
+    const response = await axios.get(`${PUBLIC_SLIP_API_URL}/${reference}/slip`, { responseType: "blob" });
+    return response.data as Blob;
+};
+
+export const uploadPublicSlip =async (reference: string, file: File) => {
+    const form = new FormData();
+    form.append("slip", file);
+    const response = await axios.post(`${PUBLIC_SLIP_API_URL}/${reference}/slip`, form);
+    return response.data as { reference: string; status: string };
+};
